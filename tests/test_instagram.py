@@ -29,6 +29,8 @@ class FakeInstagram(ig.Instagram):
                 return {"username": self.username}
             if path.endswith("/media"):
                 return {"data": self.media}
+            if path == "debug_token":
+                return {"data": {"expires_at": 0}}
             if "permalink" in params["fields"]:
                 return {"permalink": "https://example.com/p/1"}
             return {"status_code": "FINISHED"}

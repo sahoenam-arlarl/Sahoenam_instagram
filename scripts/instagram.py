@@ -159,11 +159,12 @@ class Instagram:
         raise Failure("토큰으로 sahoenam 계정을 확인하지 못했습니다. 게시하지 않았습니다.\n" + "\n".join(problems))
 
     def expiry(self):
-        """만료 시각(초). 0은 만료 없음, None은 확인 불가."""
+        """만료 시각(초)과 확인하지 못한 이유. 0은 만료 없음, None은 확인 불가."""
         try:
-            return self.call("GET", "debug_token", input_token=self.token)["data"].get("expires_at")
-        except (ApiError, KeyError):
-            return None
+            data = self.call("GET", "debug_token", input_token=self.token).get("data", {})
+        except ApiError as e:
+            return None, str(e)
+        return data.get("expires_at"), "응답 항목: " + ", ".join(sorted(data))
 
     def find_existing(self, caption):
         wanted = " ".join(caption.split())
@@ -231,9 +232,9 @@ def image_base():
 
 def run_check(posts, api):
     print(f"계정 확인: {USERNAME} ({api.verify_account()})")
-    expires = api.expiry()
+    expires, reason = api.expiry()
     if expires is None:
-        print("::warning::토큰 만료일을 확인하지 못했습니다.")
+        print(f"::warning::토큰 만료일을 확인하지 못했습니다. {reason}")
     elif expires == 0:
         print("토큰 만료: 없음")
     else:
