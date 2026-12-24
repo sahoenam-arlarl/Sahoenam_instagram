@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      PICK: ""
+      PICK: "18142870726727844 18659174866034421 18233620141331734"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,7 +52,11 @@ jobs:
           if pick:
               for cid, kind, url in items:
                   if cid in pick:
-                      emit(cid, load(url))
+                      # 다른 사람이 나온 위쪽 화면은 빼고 사회자가 나온 아래쪽만 남긴다
+                      im = Image.open(io.BytesIO(load(url))).convert("RGB")
+                      buf = io.BytesIO()
+                      im.crop((0, int(im.height * .6), im.width, im.height)).save(buf, "JPEG", quality=93)
+                      emit(cid, buf.getvalue())
               sys.exit()
           items = items[:120]
           with ThreadPoolExecutor(8) as pool:
