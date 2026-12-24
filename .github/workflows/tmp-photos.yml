@@ -1,0 +1,75 @@
+name: (임시) 첫 카드용 본인 사진 고르기
+on:
+  push:
+    branches: [claude/project-thread-d944or]
+    paths: [".github/workflows/tmp-photos.yml"]
+permissions:
+  contents: read
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PICK: ""
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pip install -q pillow
+      - env:
+          SAHOENAM_IG_ACCESS_TOKEN: ${{ secrets.SAHOENAM_IG_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import base64, io, os, sys, urllib.request
+          from concurrent.futures import ThreadPoolExecutor
+          sys.path.insert(0, "sahoenam/scripts")
+          import instagram as ig
+          from PIL import Image, ImageDraw, ImageOps
+          api = ig.Instagram(os.environ["SAHOENAM_IG_ACCESS_TOKEN"].strip())
+          try:
+              api.verify_account()
+              data = api.call("GET", f"{ig.IG_ID}/media", limit=60,
+                  fields="id,media_type,media_url,thumbnail_url,children{id,media_type,media_url,thumbnail_url}")["data"]
+          except ig.Failure as e:
+              sys.exit(str(e))
+          items = []
+          for m in data:
+              for c in m.get("children", {}).get("data", []) or [m]:
+                  url = c.get("media_url") if c["media_type"] == "IMAGE" else c.get("thumbnail_url")
+                  if url:
+                      items.append((c["id"], c["media_type"], url))
+          print("게시물", len(data), "사진", len(items))
+          def emit(name, blob):
+              text = base64.b64encode(blob).decode()
+              for i in range(0, len(text), 4000):
+                  print(f"@@{name}@@{text[i:i+4000]}")
+          def load(url):
+              try:
+                  return urllib.request.urlopen(url, timeout=30).read()
+              except Exception as e:
+                  print("받지 못함", type(e).__name__)
+          pick = os.environ["PICK"].split()
+          if pick:
+              for cid, kind, url in items:
+                  if cid in pick:
+                      emit(cid, load(url))
+              sys.exit()
+          items = items[:120]
+          with ThreadPoolExecutor(8) as pool:
+              blobs = list(pool.map(load, [u for *_, u in items]))
+          W, H, C = 180, 225, 8
+          for s in range(0, len(items), 40):
+              part = items[s:s+40]
+              sheet = Image.new("RGB", (W*C, (H+16)*((len(part)+C-1)//C)), "white")
+              draw = ImageDraw.Draw(sheet)
+              for k, ((cid, kind, _), blob) in enumerate(zip(part, blobs[s:s+40])):
+                  x, y = k % C * W, k // C * (H+16)
+                  size = ""
+                  if blob:
+                      im = Image.open(io.BytesIO(blob)); size = "%dx%d" % im.size
+                      sheet.paste(ImageOps.contain(im.convert("RGB"), (W-4, H)), (x, y+14))
+                  draw.text((x+2, y+1), f"{s+k} {size}", fill="red")
+                  print(s+k, cid, kind, size)
+              buf = io.BytesIO(); sheet.save(buf, "JPEG", quality=72)
+              emit(f"sheet{s//40}", buf.getvalue())
+          PY
