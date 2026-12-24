@@ -1,8 +1,8 @@
 """사회남 연재 카드를 인스타그램 sahoenam 계정에 올린다. 표준 라이브러리만 쓴다.
 
-  python3 scripts/instagram.py validate   파일만 점검 (토큰 불필요)
-  python3 scripts/instagram.py check      계정을 확인하고 게시 직전 단계까지 시험 (게시하지 않음)
-  python3 scripts/instagram.py publish    오늘(한국 시간) 날짜의 회차를 게시
+  python3 sahoenam/scripts/instagram.py validate   파일만 점검 (토큰 불필요)
+  python3 sahoenam/scripts/instagram.py check      계정을 확인하고 게시 직전 단계까지 시험 (게시하지 않음)
+  python3 sahoenam/scripts/instagram.py publish    오늘(한국 시간) 날짜의 회차를 게시
 """
 import json
 import os
@@ -187,7 +187,7 @@ class Instagram:
     def prepare(self, post, image_base):
         children = []
         for image in post["images"]:
-            url = f"{image_base}/posts/{post['id']}/{image.name}"
+            url = f"{image_base}/sahoenam/posts/{post['id']}/{image.name}"
             children.append(self.call(
                 "POST", f"{IG_ID}/media", image_url=url, is_carousel_item="true")["id"])
         for child in children:

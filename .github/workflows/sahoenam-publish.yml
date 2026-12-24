@@ -1,4 +1,4 @@
-name: 토요일 인스타그램 게시
+name: 사회남 토요일 게시
 
 on:
   schedule:
@@ -17,7 +17,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: instagram-publish
+  group: sahoenam-publish
 
 jobs:
   publish:
@@ -28,13 +28,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main # 앞선 실행이 남긴 게시 기록까지 받는다
-      - run: python3 scripts/instagram.py publish
+      - run: python3 sahoenam/scripts/instagram.py publish
         env:
           SAHOENAM_IG_ACCESS_TOKEN: ${{ secrets.SAHOENAM_IG_ACCESS_TOKEN }}
           EPISODE: ${{ inputs.episode }}
       - name: 게시 기록 저장
         run: |
-          git add posts
+          git add sahoenam/posts
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -1,9 +1,9 @@
-name: 게시 전 점검
+name: 사회남 게시 전 점검
 
 # 계정과 카드를 확인하고 게시 직전 단계까지 시험한다. 게시하지 않는다.
 on:
   push:
-    paths: ["posts/**", "scripts/**", "tests/**", ".github/workflows/**"]
+    paths: ["sahoenam/**", ".github/workflows/sahoenam-*.yml"]
   schedule:
     - cron: "17 0 * * 4" # 목요일 오전 9:17 (한국 시간)
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -b -s tests
-      - run: python3 scripts/instagram.py check
+      - run: python3 -m unittest discover -b -s sahoenam/tests
+      - run: python3 sahoenam/scripts/instagram.py check
         env:
           SAHOENAM_IG_ACCESS_TOKEN: ${{ secrets.SAHOENAM_IG_ACCESS_TOKEN }}
