@@ -1,0 +1,8 @@
+{"name":"오늘의 신차","date":"2026. 12. 24","cards":[
+{"type":"cover","bg":"#FFD21F","fg":"#111111","title":"전기 M3,\n850마력으로\n온다","sub":"1월 7일 새벽 공개되는 M3와\n이번 주 세계 신차 소식 4가지"},
+{"type":"car","bg":"#1D2FD6","fg":"#FFFFFF","short":"BMW\n전기 M3","hook":"850hp","title":"BMW, 첫 순수 전기 M3\nCES에서 세계 최초 공개","number":"850","unit":"마력","caption":"약 625kW, 양산 전 잠정치","facts":[["구동","바퀴마다 1개씩, 모터 4개"],["주행거리","약 650km (WLTP, 잠정)"],["공개","한국시간 1월 7일 0시 15분"]],"source":"BMW Group Newsroom"},
+{"type":"car","bg":"#C9211B","fg":"#FFFFFF","short":"푸조\nE-208 GTi","hook":"5.5초","title":"GTi의 귀환, 푸조 E-208 GTi\n영국 전시장 도착","number":"5.5","unit":"초","caption":"시속 0-62마일(약 100km) 가속","facts":[["출력","281마력, 앞바퀴굴림"],["주행거리","352~375km (WLTP)"],["영국 가격","34,995파운드부터"]],"source":"autoevolution"},
+{"type":"car","bg":"#B5CDBD","fg":"#10231A","short":"재쿠\nET","hook":"443km","title":"체리자동차, 재쿠 ET로\n캐나다 첫 진출","number":"443","unit":"km","caption":"캐나다 천연자원부 기준 1회 충전 주행거리","facts":[["출력","최고 473hp, 듀얼 모터"],["급속충전","30→80% 약 15분"],["가격","미공개, 사전예약 진행 중"]],"source":"autoevolution"},
+{"type":"car","bg":"#EDB9C4","fg":"#2B0F18","short":"포르쉐\n718 박스터","hook":"2.23","title":"포르쉐 718 박스터,\n전기차로 돌아온다","number":"2.23","unit":"공개","caption":"2027년 2월 23일, 포르쉐가 날짜 확정","facts":[["배터리","마칸·타이칸보다 작은 용량"],["배터리 수명","15년 또는 최대 30만 km"],["출력·가격","아직 미공개"]],"source":"Auto Express"},
+{"type":"calendar","bg":"#111111","fg":"#FFFFFF","accent":"#FFD21F","title":"저장해 두세요,\n다가오는 신차 일정","rows":[["1월 7일","BMW 전기 M3 공개\nCES 2027, 한국시간 0시 15분"],["1월 중","지리 차세대 전기 세단\n브뤼셀 모터쇼"],["2월 중","재쿠 ET 일반 공개\n캐나다 토론토 오토쇼"],["2월 23일","포르쉐 전기 718 박스터 공개"]],"source":"출처 BMW Group, Auto Express, autoevolution"}
+]}

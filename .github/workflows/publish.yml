@@ -1,0 +1,29 @@
+name: publish
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["posts/**/caption.txt"]
+permissions:
+  contents: write
+concurrency: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      # 재실행해도 최신 posted.json을 보도록 항상 main을 받는다 (중복 발행 방지)
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/publish.py
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ vars.IG_USER_ID }}
+      - name: 발행 기록 저장
+        if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add posts
+          if [ -d data ]; then git add data; fi
+          git diff --cached --quiet || (git commit -m "Record published post" && git pull --rebase && git push)
