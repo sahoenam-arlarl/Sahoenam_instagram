@@ -2,9 +2,6 @@ name: 사회남 텔레그램 테스트
 
 on:
   workflow_dispatch:
-  push: # 임시: 첫 테스트 한 번만
-    branches: [claude/project-thread-d944or]
-    paths: [".github/workflows/sahoenam-telegram-test.yml"]
 
 permissions:
   contents: read
