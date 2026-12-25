@@ -271,6 +271,9 @@ def run_publish(posts, api, today, episode=""):
     (post["folder"] / "published.json").write_text(
         json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"posts/{post['id']}: 완료 {record.get('permalink', '')}")
+    if os.environ.get("GITHUB_OUTPUT"):  # 텔레그램 알림이 어느 회차인지 알 수 있게 한다
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write(f"published={post['id']}\n")
     return record
 
 
