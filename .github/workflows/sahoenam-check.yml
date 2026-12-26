@@ -21,7 +21,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: python3 -m unittest discover -b -s sahoenam/tests
+      # 앱 호출 한도가 있어 전부 시험하지 않는다. 푸시에서는 main과 달라진 회차만,
+      # 게시 코드가 달라졌거나 목요일 예약, 직접 실행이면 가장 먼저 올릴 회차도 시험한다.
+      - name: 시험할 회차 고르기
+        run: |
+          changed=$(git diff --name-only origin/main...HEAD)
+          posts=$(echo "$changed" | sed -n 's#^sahoenam/posts/\([^/]*\)/.*#\1#p' | sort -u | tr '\n' ' ')
+          if [ "$GITHUB_EVENT_NAME" != push ] || echo "$changed" | grep -q '^sahoenam/scripts/instagram.py$'; then
+            posts="$posts next"
+          fi
+          echo "CHECK_POSTS=$posts" >> "$GITHUB_ENV"
       - run: python3 sahoenam/scripts/instagram.py check
         env:
           SAHOENAM_IG_ACCESS_TOKEN: ${{ secrets.SAHOENAM_IG_ACCESS_TOKEN }}

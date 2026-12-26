@@ -230,7 +230,16 @@ def image_base():
         os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"])
 
 
-def run_check(posts, api):
+def posts_to_test(posts, wanted):
+    """앱 전체 호출 한도를 아끼려고 필요한 회차만 고른다. next는 가장 먼저 올릴 회차."""
+    waiting = sorted((p for p in posts if not p["published"] and not p["hold"]), key=lambda p: p["date"])
+    names = set(wanted.split())
+    if "next" in names and waiting:
+        names.add(waiting[0]["id"])
+    return [p for p in waiting if p["id"] in names]
+
+
+def run_check(posts, api, wanted="next"):
     print(f"계정 확인: {USERNAME} ({api.verify_account()})")
     expires, reason = api.expiry()
     if expires is None:
@@ -242,10 +251,9 @@ def run_check(posts, api):
         print(f"토큰 만료: {when:%Y-%m-%d %H:%M} (한국 시간)")
         if expires - time.time() < 14 * 86400:
             print("::warning::토큰이 2주 안에 만료됩니다. 새 토큰으로 Secret을 바꿔야 합니다.")
-    for post in posts:
-        if not post["published"] and not post["hold"]:
-            api.prepare(post, image_base())
-            print(f"posts/{post['id']}: 카드 {len(post['images'])}장 게시 준비 시험 통과 (게시하지 않음)")
+    for post in posts_to_test(posts, wanted):
+        api.prepare(post, image_base())
+        print(f"posts/{post['id']}: 카드 {len(post['images'])}장 게시 준비 시험 통과 (게시하지 않음)")
 
 
 def run_publish(posts, api, today, episode=""):
@@ -288,7 +296,7 @@ def main(argv):
         if command != "validate":
             api = Instagram(os.environ.get("SAHOENAM_IG_ACCESS_TOKEN", "").strip())
             if command == "check":
-                run_check(posts, api)
+                run_check(posts, api, os.environ.get("CHECK_POSTS", "next"))
             else:
                 run_publish(posts, api, datetime.now(KST).date(), os.environ.get("EPISODE", "").strip())
     except Failure as e:

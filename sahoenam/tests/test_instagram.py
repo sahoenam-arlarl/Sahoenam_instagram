@@ -120,6 +120,15 @@ class PublishTest(unittest.TestCase):
         api = FakeInstagram()
         ig.run_check(ig.load_posts(self.root), api)
         self.assertEqual(api.published, 0)
+        self.assertTrue(api.posts)
+
+    def test_check_only_wanted_posts(self):
+        post = {"published": False, "hold": False}
+        posts = [dict(post, id="001", date=1, published=True), dict(post, id="002", date=5),
+                 dict(post, id="w001", date=3), dict(post, id="w002", date=4, hold=True)]
+        for wanted, expected in (("", []), ("next", ["w001"]), ("002", ["002"]),
+                                 ("001 w002", []), ("002 next", ["w001", "002"])):
+            self.assertEqual([p["id"] for p in ig.posts_to_test(posts, wanted)], expected)
 
     def test_too_many_hashtags_and_missing_card(self):
         (self.folder / "caption.txt").write_text("#가 #나 #다 #라 #마 #바", encoding="utf-8")
