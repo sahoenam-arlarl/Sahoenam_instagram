@@ -27,6 +27,8 @@ def result_message(status, episode, posts=POSTS):
         record = json.loads((posts / episode / "published.json").read_text(encoding="utf-8"))
         link = record.get("permalink") or "https://www.instagram.com/sahoenam/"
         message = f"[사회남] 게시 완료\n{int(episode)}회 {title}\n{link}"
+        # 공식 API로는 숨길 수 없어 앱에서 직접 하도록 안내한다
+        message += "\n\n좋아요 수 숨기기: 게시물 오른쪽 위 ··· > 좋아요 수 숨기기"
         if status != "success":
             message += f"\n\n게시는 됐지만 기록을 저장하지 못했습니다.\n{run_url()}"
         return message
