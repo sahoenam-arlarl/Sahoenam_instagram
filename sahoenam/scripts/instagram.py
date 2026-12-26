@@ -57,8 +57,8 @@ def load_posts(root=ROOT):
     posts, errors = [], []
     for folder in sorted(p for p in (root / "posts").iterdir() if p.is_dir()):
         try:
-            if not re.fullmatch(r"\d{3}", folder.name):
-                raise ValueError("폴더 이름은 001처럼 숫자 세 자리여야 합니다")
+            if not re.fullmatch(r"w?\d{3}", folder.name):
+                raise ValueError("폴더 이름은 001(토요일) 또는 w001(평일)이어야 합니다")
             meta = json.loads((folder / "post.json").read_text(encoding="utf-8"))
             caption = (folder / "caption.txt").read_text(encoding="utf-8").strip()
             date = datetime.strptime(meta["publish_date"], "%Y-%m-%d").date()
@@ -221,7 +221,7 @@ def select(posts, today, episode=""):
     else:
         chosen = [p for p in posts if p["date"] == today]
         if not chosen:
-            raise Failure(f"발행일이 {today}인 회차가 없습니다. 이번 주 카드가 저장소에 들어오지 않았습니다.")
+            raise Failure(f"발행일이 {today}인 회차가 없습니다. 오늘 카드가 저장소에 들어오지 않았습니다.")
     return chosen[0]
 
 

@@ -26,7 +26,8 @@ def result_message(status, episode, posts=POSTS):
         title = json.loads((posts / episode / "post.json").read_text(encoding="utf-8")).get("title", episode)
         record = json.loads((posts / episode / "published.json").read_text(encoding="utf-8"))
         link = record.get("permalink") or "https://www.instagram.com/sahoenam/"
-        message = f"[사회남] 게시 완료\n{int(episode)}회 {title}\n{link}"
+        label = title if episode.startswith("w") else f"{int(episode)}회 {title}"  # w001은 평일 편
+        message = f"[사회남] 게시 완료\n{label}\n{link}"
         # 공식 API로는 숨길 수 없어 앱에서 직접 하도록 안내한다
         message += "\n\n좋아요 수 숨기기: 게시물 오른쪽 위 ··· > 좋아요 수 숨기기"
         if status != "success":
