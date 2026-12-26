@@ -1,0 +1,58 @@
+name: 사회남 평일 게시
+
+on:
+  schedule:
+    # 한국 시간 월~목 오전 10:03. GitHub 예약이 늦거나 빠질 때를 대비해 두 번 더 확인한다.
+    # 이미 올린 회차는 건너뛴다.
+    - cron: "3 1 * * 1-4"
+    - cron: "33 1 * * 1-4"
+    - cron: "33 2 * * 1-4"
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "지난 회차를 올릴 때만 입력 (예: w001). 비우면 오늘 회차"
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sahoenam-publish
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main # 앞선 실행이 남긴 게시 기록까지 받는다
+      - id: publish
+        run: python3 sahoenam/scripts/instagram.py publish
+        env:
+          SAHOENAM_IG_ACCESS_TOKEN: ${{ secrets.SAHOENAM_IG_ACCESS_TOKEN }}
+          EPISODE: ${{ inputs.episode }}
+      - name: 게시 기록 저장
+        run: |
+          git add sahoenam/posts
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "게시 기록 추가"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
+      # 알림이 실패해도 게시 결과에는 영향을 주지 않는다. 건너뛴 실행은 알리지 않는다.
+      - name: 텔레그램 알림
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 sahoenam/scripts/telegram.py result
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB_STATUS: ${{ job.status }}
+          PUBLISHED: ${{ steps.publish.outputs.published }}

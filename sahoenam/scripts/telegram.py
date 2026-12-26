@@ -26,7 +26,8 @@ def result_message(status, episode, posts=POSTS):
         title = json.loads((posts / episode / "post.json").read_text(encoding="utf-8")).get("title", episode)
         record = json.loads((posts / episode / "published.json").read_text(encoding="utf-8"))
         link = record.get("permalink") or "https://www.instagram.com/sahoenam/"
-        message = f"[사회남] 게시 완료\n{int(episode)}회 {title}\n{link}"
+        label = title if episode.startswith("w") else f"{int(episode)}회 {title}"  # w001은 평일 편
+        message = f"[사회남] 게시 완료\n{label}\n{link}"
         if status != "success":
             message += f"\n\n게시는 됐지만 기록을 저장하지 못했습니다.\n{run_url()}"
         return message
