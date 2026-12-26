@@ -27,9 +27,11 @@ class TelegramTest(unittest.TestCase):
 
     def test_messages(self):
         message = telegram.result_message
-        self.assertEqual(message("success", "001", self.posts), "[사회남] 게시 완료\n1회 꽃말\nhttps://ig/p/1")
+        done = message("success", "001", self.posts)
+        self.assertTrue(done.startswith("[사회남] 게시 완료\n1회 꽃말\nhttps://ig/p/1\n"))
+        self.assertIn("좋아요 수 숨기기", done)
         (self.posts / "001").rename(self.posts / "w001")
-        self.assertEqual(message("success", "w001", self.posts), "[사회남] 게시 완료\n꽃말\nhttps://ig/p/1")
+        self.assertTrue(message("success", "w001", self.posts).startswith("[사회남] 게시 완료\n꽃말\nhttps://ig/p/1\n"))
         (self.posts / "w001").rename(self.posts / "001")
         self.assertIn("actions/runs/7", message("failure", "", self.posts))
         self.assertIn("게시는 됐지만", message("failure", "001", self.posts))
