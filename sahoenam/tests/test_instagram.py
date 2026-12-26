@@ -103,6 +103,13 @@ class PublishTest(unittest.TestCase):
         self.run_publish(api, date(2026, 12, 28), "001")
         self.assertEqual(api.published, 1)
 
+    def test_weekday_folder(self):
+        self.folder.rename(self.root / "posts" / "w001")
+        api = FakeInstagram()
+        self.run_publish(api)
+        self.assertEqual(api.published, 1)
+        self.assertIn("/posts/w001/card_1.jpg", api.posts[0][1]["image_url"])
+
     def test_hold(self):
         (self.folder / "post.json").write_text(json.dumps({"publish_date": "2026-12-26", "hold": True}))
         api = FakeInstagram()
