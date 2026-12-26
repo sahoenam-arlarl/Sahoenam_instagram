@@ -227,7 +227,7 @@ def select(posts, today, episode=""):
 
 def image_base():
     return "https://raw.githubusercontent.com/{}/{}".format(
-        os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"])
+        os.environ["GITHUB_REPOSITORY"], os.environ.get("IMAGE_SHA") or os.environ["GITHUB_SHA"])
 
 
 def posts_to_test(posts, wanted):
