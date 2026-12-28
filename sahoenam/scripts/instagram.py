@@ -25,6 +25,7 @@ HOSTS = ("https://graph.facebook.com", "https://graph.instagram.com")
 MAX_CAPTION = 2200
 MAX_HASHTAGS = 5
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_VIDEO_BYTES = 95 * 1024 * 1024  # 인스타그램은 300MB, GitHub 파일은 100MB까지
 
 
 class Failure(Exception):
@@ -53,12 +54,56 @@ def jpeg_size(data):
     raise ValueError("JPEG 크기를 찾을 수 없습니다")
 
 
+def check_cards(folder):
+    """카드 이미지 목록을 순서대로 돌려준다."""
+    images = sorted(folder.glob("card_*.jpg"))
+    if not 2 <= len(images) <= 10:
+        raise ValueError("card_1.jpg부터 카드 2~10장이 필요합니다")
+    images = [folder / f"card_{n}.jpg" for n in range(1, len(images) + 1)]
+    sizes = set()
+    for image in images:
+        data = image.read_bytes()
+        if len(data) > MAX_IMAGE_BYTES:
+            raise ValueError(f"{image.name}이 8MB를 넘습니다")
+        sizes.add(jpeg_size(data))
+    if len(sizes) != 1:
+        raise ValueError("카드 크기가 서로 다릅니다")
+    width, height = sizes.pop()
+    if not 0.8 <= width / height <= 1.91:
+        raise ValueError("카드 비율은 4:5에서 1.91:1 사이여야 합니다")
+    return images
+
+
+def check_reel(video):
+    """인스타그램이 받는 MP4인지 본다. 재생 정보(moov)가 영상 데이터(mdat)보다 앞에 있어야 한다."""
+    size = video.stat().st_size
+    if size > MAX_VIDEO_BYTES:
+        raise ValueError(f"{video.name}이 95MB를 넘습니다")
+    boxes, at = [], 0
+    with video.open("rb") as f:
+        while at + 8 <= size and len(boxes) < 50:
+            f.seek(at)
+            head = f.read(16)
+            length, name = int.from_bytes(head[:4], "big"), head[4:8]
+            if length == 1:
+                length = int.from_bytes(head[8:16], "big")
+            boxes.append(name)
+            if length < 8:
+                break
+            at += length
+    if boxes[:1] != [b"ftyp"] or b"moov" not in boxes or b"mdat" not in boxes:
+        raise ValueError(f"{video.name}이 MP4 영상이 아닙니다")
+    if boxes.index(b"moov") > boxes.index(b"mdat"):
+        raise ValueError(f"{video.name}은 faststart로 다시 저장해야 합니다")
+    return video
+
+
 def load_posts(root=ROOT):
     posts, errors = [], []
     for folder in sorted(p for p in (root / "posts").iterdir() if p.is_dir()):
         try:
-            if not re.fullmatch(r"w?\d{3}", folder.name):
-                raise ValueError("폴더 이름은 001(토요일) 또는 w001(평일)이어야 합니다")
+            if not re.fullmatch(r"[wr]?\d{3}", folder.name):
+                raise ValueError("폴더 이름은 001(토요일), w001(평일), r001(릴스) 가운데 하나여야 합니다")
             meta = json.loads((folder / "post.json").read_text(encoding="utf-8"))
             caption = (folder / "caption.txt").read_text(encoding="utf-8").strip()
             date = datetime.strptime(meta["publish_date"], "%Y-%m-%d").date()
@@ -66,24 +111,15 @@ def load_posts(root=ROOT):
                 raise ValueError(f"문구는 1~{MAX_CAPTION}자여야 합니다")
             if len(re.findall(r"#\w+", caption)) > MAX_HASHTAGS:
                 raise ValueError(f"해시태그는 {MAX_HASHTAGS}개까지 쓸 수 있습니다")
-            images = sorted(folder.glob("card_*.jpg"))
-            if not 2 <= len(images) <= 10:
-                raise ValueError("card_1.jpg부터 카드 2~10장이 필요합니다")
-            images = [folder / f"card_{n}.jpg" for n in range(1, len(images) + 1)]
-            sizes = set()
-            for image in images:
-                data = image.read_bytes()
-                if len(data) > MAX_IMAGE_BYTES:
-                    raise ValueError(f"{image.name}이 8MB를 넘습니다")
-                sizes.add(jpeg_size(data))
-            if len(sizes) != 1:
-                raise ValueError("카드 크기가 서로 다릅니다")
-            width, height = sizes.pop()
-            if not 0.8 <= width / height <= 1.91:
-                raise ValueError("카드 비율은 4:5에서 1.91:1 사이여야 합니다")
+            reel = folder / "reel.mp4"
+            if reel.exists() != folder.name.startswith("r"):
+                raise ValueError("reel.mp4는 r001 같은 릴스 폴더에만, 꼭 넣어야 합니다")
+            video = check_reel(reel) if reel.exists() else None
+            images = [] if video else check_cards(folder)
             posts.append({
                 "id": folder.name, "folder": folder, "date": date, "caption": caption,
-                "images": images, "hold": bool(meta.get("hold")),
+                "images": images, "video": video, "cover_ms": int(meta.get("cover_ms", 0)),
+                "hold": bool(meta.get("hold")),
                 "published": (folder / "published.json").exists(),
             })
         except (OSError, ValueError, KeyError) as e:
@@ -174,17 +210,23 @@ class Instagram:
                 return media
         return None
 
-    def wait_ready(self, container):
-        for _ in range(30):
+    def wait_ready(self, container, minutes=5):
+        for _ in range(minutes * 6):
             status = self.call("GET", container, fields="status_code,status")
             if status.get("status_code") == "FINISHED":
                 return
             if status.get("status_code") in ("ERROR", "EXPIRED"):
-                raise Failure(f"인스타그램이 카드를 처리하지 못했습니다: {status.get('status')}")
+                raise Failure(f"인스타그램이 파일을 처리하지 못했습니다: {status.get('status')}")
             self.sleep(10)
-        raise Failure("인스타그램이 카드를 5분 안에 처리하지 못했습니다.")
+        raise Failure(f"인스타그램이 {minutes}분 안에 처리하지 못했습니다.")
 
     def prepare(self, post, image_base):
+        if post["video"]:
+            reel = self.call("POST", f"{IG_ID}/media", media_type="REELS", caption=post["caption"],
+                             video_url=f"{image_base}/sahoenam/posts/{post['id']}/{post['video'].name}",
+                             thumb_offset=post["cover_ms"], share_to_feed="true")["id"]
+            self.wait_ready(reel, minutes=15)
+            return reel
         children = []
         for image in post["images"]:
             url = f"{image_base}/sahoenam/posts/{post['id']}/{image.name}"
@@ -253,7 +295,8 @@ def run_check(posts, api, wanted="next"):
             print("::warning::토큰이 2주 안에 만료됩니다. 새 토큰으로 Secret을 바꿔야 합니다.")
     for post in posts_to_test(posts, wanted):
         api.prepare(post, image_base())
-        print(f"posts/{post['id']}: 카드 {len(post['images'])}장 게시 준비 시험 통과 (게시하지 않음)")
+        kind = "릴스" if post["video"] else f"카드 {len(post['images'])}장"
+        print(f"posts/{post['id']}: {kind} 게시 준비 시험 통과 (게시하지 않음)")
 
 
 def run_publish(posts, api, today, episode=""):
