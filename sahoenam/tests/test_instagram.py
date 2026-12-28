@@ -110,6 +110,32 @@ class PublishTest(unittest.TestCase):
         self.assertEqual(api.published, 1)
         self.assertIn("/posts/w001/card_1.jpg", api.posts[0][1]["image_url"])
 
+    def make_reel(self, boxes=(b"ftyp", b"moov", b"mdat")):
+        reel = self.root / "posts" / "r001"
+        self.folder.rename(reel)
+        for card in reel.glob("card_*.jpg"):
+            card.unlink()
+        (reel / "reel.mp4").write_bytes(b"".join(b"\0\0\0\x0c" + name + b"data" for name in boxes))
+        return reel
+
+    def test_reel(self):
+        self.make_reel()
+        api = FakeInstagram()
+        self.run_publish(api)
+        self.assertEqual(api.published, 1)
+        self.assertEqual(api.posts[0][1]["media_type"], "REELS")
+        self.assertTrue(api.posts[0][1]["video_url"].endswith("/sahoenam/posts/r001/reel.mp4"))
+        self.run_publish(api)
+        self.assertEqual(api.published, 1)
+
+    def test_bad_reel(self):
+        reel = self.make_reel((b"ftyp", b"mdat", b"moov"))
+        with self.assertRaises(ig.Failure):
+            ig.load_posts(self.root)
+        (reel / "reel.mp4").unlink()
+        with self.assertRaises(ig.Failure):
+            ig.load_posts(self.root)
+
     def test_hold(self):
         (self.folder / "post.json").write_text(json.dumps({"publish_date": "2026-12-26", "hold": True}))
         api = FakeInstagram()
