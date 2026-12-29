@@ -58,8 +58,8 @@ class PublishTest(unittest.TestCase):
         self.folder = folder
         os.environ.update(GITHUB_REPOSITORY="o/r", GITHUB_SHA="abc")
 
-    def run_publish(self, api, today=SATURDAY, episode=""):
-        return ig.run_publish(ig.load_posts(self.root), api, today, episode)
+    def run_publish(self, api, today=SATURDAY, episode="", reels=False):
+        return ig.run_publish(ig.load_posts(self.root), api, today, episode, reels)
 
     def test_publishes_once_with_cards_in_order(self):
         api = FakeInstagram()
@@ -121,12 +121,27 @@ class PublishTest(unittest.TestCase):
     def test_reel(self):
         self.make_reel()
         api = FakeInstagram()
-        self.run_publish(api)
+        self.run_publish(api, reels=True)
         self.assertEqual(api.published, 1)
         self.assertEqual(api.posts[0][1]["media_type"], "REELS")
         self.assertTrue(api.posts[0][1]["video_url"].endswith("/sahoenam/posts/r001/reel.mp4"))
-        self.run_publish(api)
+        self.run_publish(api, reels=True)
         self.assertEqual(api.published, 1)
+
+    def test_card_and_reel_on_same_day(self):
+        spare = self.root / "spare"
+        shutil.copytree(self.folder, spare)
+        self.make_reel()
+        card = spare.rename(self.root / "posts" / "001")
+        (card / "caption.txt").write_text("카드 문구", encoding="utf-8")
+        api = FakeInstagram()
+        self.run_publish(api, reels=True)
+        self.assertTrue((self.root / "posts/r001/published.json").exists())
+        self.assertFalse((card / "published.json").exists())
+        self.run_publish(api)
+        self.assertTrue((card / "published.json").exists())
+        self.assertIsNone(self.run_publish(api, date(2027, 1, 4), reels=True))
+        self.assertEqual(api.published, 2)
 
     def test_bad_reel(self):
         reel = self.make_reel((b"ftyp", b"mdat", b"moov"))

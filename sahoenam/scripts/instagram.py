@@ -125,12 +125,12 @@ def load_posts(root=ROOT):
         except (OSError, ValueError, KeyError) as e:
             errors.append(f"posts/{folder.name}: {type(e).__name__}: {e}")
     seen = {}
-    for key in ("date", "caption"):
-        seen.clear()
-        for post in posts:
-            if post[key] in seen:
-                errors.append(f"posts/{post['id']}: posts/{seen[post[key]]}와 {key}가 같습니다")
-            seen[post[key]] = post["id"]
+    for post in posts:
+        # 카드와 릴스는 같은 날 하나씩 올릴 수 있다
+        for name, key in (("발행일", (post["date"], bool(post["video"]))), ("문구", post["caption"])):
+            if key in seen:
+                errors.append(f"posts/{post['id']}: posts/{seen[key]}와 {name}이(가) 같습니다")
+            seen[key] = post["id"]
     if errors:
         raise Failure("\n".join(errors))
     return posts
@@ -253,7 +253,8 @@ class Instagram:
 
 # ---------- 실행 ----------
 
-def select(posts, today, episode=""):
+def select(posts, today, episode="", reels=False):
+    """올릴 회차. 릴스는 매일 있지 않으므로 오늘 편이 없으면 None."""
     if episode:
         chosen = [p for p in posts if p["id"] == episode]
         if not chosen:
@@ -261,7 +262,9 @@ def select(posts, today, episode=""):
         if chosen[0]["date"] > today:
             raise Failure(f"posts/{episode}의 발행일은 {chosen[0]['date']}입니다. 아직 올리지 않습니다.")
     else:
-        chosen = [p for p in posts if p["date"] == today]
+        chosen = [p for p in posts if p["date"] == today and bool(p["video"]) == reels]
+        if not chosen and reels:
+            return None
         if not chosen:
             raise Failure(f"발행일이 {today}인 회차가 없습니다. 오늘 카드가 저장소에 들어오지 않았습니다.")
     return chosen[0]
@@ -299,8 +302,11 @@ def run_check(posts, api, wanted="next"):
         print(f"posts/{post['id']}: {kind} 게시 준비 시험 통과 (게시하지 않음)")
 
 
-def run_publish(posts, api, today, episode=""):
-    post = select(posts, today, episode)
+def run_publish(posts, api, today, episode="", reels=False):
+    post = select(posts, today, episode, reels)
+    if not post:
+        print(f"발행일이 {today}인 릴스가 없어 건너뜁니다.")
+        return None
     if post["published"]:
         print(f"posts/{post['id']}: 이미 올린 회차라 건너뜁니다.")
         return None
@@ -341,7 +347,8 @@ def main(argv):
             if command == "check":
                 run_check(posts, api, os.environ.get("CHECK_POSTS", "next"))
             else:
-                run_publish(posts, api, datetime.now(KST).date(), os.environ.get("EPISODE", "").strip())
+                run_publish(posts, api, datetime.now(KST).date(), os.environ.get("EPISODE", "").strip(),
+                            os.environ.get("KIND") == "reels")
     except Failure as e:
         for line in str(e).splitlines():
             print(f"::error::{line}")
