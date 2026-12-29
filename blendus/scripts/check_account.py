@@ -16,9 +16,8 @@ def find_account(api):
         api.base = f"{host}/{VERSION}"
         try:
             if "facebook" in host:
-                pages = api.call("GET", "me/accounts", limit=100,
-                                 fields="instagram_business_account{id,username}").get("data", [])
-                accounts = [p["instagram_business_account"] for p in pages if "instagram_business_account" in p]
+                # 비즈니스 로그인 토큰은 me/accounts가 비어 있고 여기에만 계정이 나온다.
+                accounts = api.call("GET", "me/assigned_instagram_accounts", fields="id,username").get("data", [])
             else:
                 me = api.call("GET", "me", fields="user_id,username")
                 accounts = [{"id": me.get("user_id"), "username": me.get("username")}]
