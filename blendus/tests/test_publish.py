@@ -41,7 +41,7 @@ class PublishTest(unittest.TestCase):
         box = lambda name: (16).to_bytes(4, "big") + name + b"\0" * 8  # noqa: E731
         (folder / "reel.mp4").write_bytes(box(b"ftyp") + box(b"moov") + box(b"mdat"))
         (folder / "caption.txt").write_text("문구 #입장곡", encoding="utf-8")
-        (folder / "post.json").write_text(json.dumps({"title": "곡", "publish_date": str(DAY)}))
+        (folder / "post.json").write_text(json.dumps({"title": "곡", "song": "노래", "publish_date": str(DAY)}))
         os.environ.update(GITHUB_REPOSITORY="o/r", GITHUB_SHA="abc", GITHUB_RUN_ID="7")
         os.environ.pop("GITHUB_OUTPUT", None)
 
@@ -56,6 +56,9 @@ class PublishTest(unittest.TestCase):
         self.assertIn("/blendus/posts/r001/reel.mp4", api.sent[0][1]["video_url"])
         self.assertIsNone(self.run_day(api))
         self.assertEqual(len(api.sent), 2)
+        pb.write_index(self.root)
+        index = json.loads((self.root / "posts" / "index.json").read_text(encoding="utf-8"))
+        self.assertEqual([(r["song"], r["permalink"]) for r in index], [("노래", "https://example.com/p/1")])
         text = pb.message("success", "r001", self.root / "posts")
         self.assertTrue(text.startswith("[블렌더스] 게시 완료"))
 

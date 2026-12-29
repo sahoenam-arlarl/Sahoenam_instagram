@@ -1,0 +1,22 @@
+name: 블렌더스 게시물 목록
+
+# 이미 공개된 게시물의 링크와 문구를 실행 기록에 남긴다. 게시하지 않는다.
+on:
+  push:
+    paths: ["blendus/scripts/list_media.py", ".github/workflows/blendus-list.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 blendus/scripts/list_media.py
+        env:
+          BLENDUS_IG_ACCESS_TOKEN: ${{ secrets.BLENDUS_IG_ACCESS_TOKEN }}

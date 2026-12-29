@@ -5,6 +5,7 @@
   python3 blendus/scripts/publish.py publish    오늘(한국 시간) 편을 게시. 없으면 그냥 끝난다
   python3 blendus/scripts/publish.py notify     게시 결과를 텔레그램으로 알림
 """
+import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -35,6 +36,18 @@ def load_posts(root=ROOT):
     if any(not p["video"] for p in posts):
         raise ig.Failure("블렌더스는 r001 같은 릴스 폴더만 쓸 수 있습니다")
     return posts
+
+
+def write_index(root=ROOT):
+    """올라간 편의 링크와 곡을 posts/index.json 한 파일에 모은다. 링크로 곡을 찾을 때 쓴다."""
+    rows = []
+    for record in sorted((root / "posts").glob("r*/published.json")):
+        meta = json.loads((record.parent / "post.json").read_text(encoding="utf-8"))
+        done = json.loads(record.read_text(encoding="utf-8"))
+        rows.append({"id": record.parent.name, "permalink": done.get("permalink"), "song": meta.get("song"),
+                     "artist": meta.get("artist"), "title": meta.get("title"), "published": done.get("recorded_at")})
+    (root / "posts" / "index.json").write_text(
+        json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def message(status, episode, posts=ROOT / "posts"):
@@ -74,6 +87,7 @@ def main(argv):
         elif command == "publish":
             ig.run_publish(posts, api, datetime.now(ig.KST).date(),
                            os.environ.get("EPISODE", "").strip(), reels=True)
+            write_index()
     except ig.Failure as e:
         for line in str(e).splitlines():
             print(f"::error::{line}")
