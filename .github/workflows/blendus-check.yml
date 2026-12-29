@@ -1,0 +1,22 @@
+name: 블렌더스 계정 점검
+
+# 토큰이 blendus_wedding 계정 것인지 확인한다. 게시하지 않는다.
+on:
+  push:
+    paths: ["blendus/scripts/**", ".github/workflows/blendus-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 blendus/scripts/check_account.py
+        env:
+          BLENDUS_IG_ACCESS_TOKEN: ${{ secrets.BLENDUS_IG_ACCESS_TOKEN }}
