@@ -1,11 +1,13 @@
 """블렌더스 릴스를 인스타그램 blendus_wedding 계정에 올린다. 게시 코드는 sahoenam/scripts를 함께 쓴다.
 
   python3 blendus/scripts/publish.py validate   파일만 점검 (토큰 불필요)
+  python3 blendus/scripts/publish.py check      CHECK_POSTS의 편을 게시 직전 단계까지 시험 (게시하지 않음)
   python3 blendus/scripts/publish.py publish    오늘(한국 시간) 편을 게시. 없으면 그냥 끝난다
   python3 blendus/scripts/publish.py notify     게시 결과를 텔레그램으로 알림
 """
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -41,9 +43,17 @@ def message(status, episode, posts=ROOT / "posts"):
         "instagram.com/sahoenam/", "instagram.com/blendus_wedding/")
 
 
+def run_check(posts, api, wanted):
+    api.verify_account()
+    chosen = ig.posts_to_test(posts, wanted)
+    with ThreadPoolExecutor(8) as pool:
+        for post, _ in zip(chosen, pool.map(lambda p: api.prepare(p, ig.image_base()), chosen)):
+            print(f"posts/{post['id']}: 게시 준비 시험 통과 (게시하지 않음)")
+
+
 def main(argv):
     command = argv[1] if len(argv) == 2 else ""
-    if command not in ("validate", "publish", "notify"):
+    if command not in ("validate", "check", "publish", "notify"):
         print(__doc__)
         return 2
     if command == "notify":
@@ -54,11 +64,15 @@ def main(argv):
     try:
         posts = load_posts()
         print(f"릴스 {len(posts)}개 파일 점검 통과")
-        if command == "publish":
+        if command != "validate":
             token = os.environ.get("BLENDUS_IG_ACCESS_TOKEN", "").strip()
             if not token:
                 raise ig.Failure("Secret BLENDUS_IG_ACCESS_TOKEN이 비어 있습니다.")
-            ig.run_publish(posts, Blendus(token), datetime.now(ig.KST).date(),
+            api = Blendus(token)
+        if command == "check":
+            run_check(posts, api, os.environ.get("CHECK_POSTS", ""))
+        elif command == "publish":
+            ig.run_publish(posts, api, datetime.now(ig.KST).date(),
                            os.environ.get("EPISODE", "").strip(), reels=True)
     except ig.Failure as e:
         for line in str(e).splitlines():
