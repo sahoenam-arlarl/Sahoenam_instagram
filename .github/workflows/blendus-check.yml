@@ -1,0 +1,33 @@
+name: 블렌더스 계정 점검
+
+# 토큰이 blendus_wedding 계정 것인지 확인한다. 게시하지 않는다.
+on:
+  push:
+    paths: ["blendus/**", ".github/workflows/blendus-*.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.actor != 'github-actions[bot]' # 게시 기록 커밋은 점검하지 않는다
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -m unittest discover -b -s blendus/tests
+      - run: python3 blendus/scripts/publish.py validate
+      - run: python3 blendus/scripts/check_account.py
+        env:
+          BLENDUS_IG_ACCESS_TOKEN: ${{ secrets.BLENDUS_IG_ACCESS_TOKEN }}
+      # 호출 한도를 아끼려고 main에 아직 없거나 달라진 편만 시험한다.
+      - name: 달라진 편 게시 준비 시험
+        run: |
+          CHECK_POSTS=$(git diff --name-only origin/main...HEAD | sed -n 's#^blendus/posts/\([^/]*\)/.*#\1#p' | sort -u | tr '\n' ' ')
+          [ -z "$CHECK_POSTS" ] || CHECK_POSTS="$CHECK_POSTS" python3 blendus/scripts/publish.py check
+        env:
+          BLENDUS_IG_ACCESS_TOKEN: ${{ secrets.BLENDUS_IG_ACCESS_TOKEN }}
