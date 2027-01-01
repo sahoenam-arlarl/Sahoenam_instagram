@@ -1,13 +1,7 @@
 name: 사회남 토요일 게시
 
 on:
-  schedule:
-    # 한국 시간 토요일 오전 9시. 예약이 한 시간쯤 늦게 돌기도 해서 미리 시작해 기다린다.
-    # 빠질 때를 대비해 두 번 더 확인한다.
-    # 이미 올린 회차는 건너뛴다.
-    - cron: "43 22 * * 5" # 토 7:43
-    - cron: "43 23 * * 5" # 토 8:43
-    - cron: "43 0 * * 6" # 토 9:43
+  # 토요일 후기 카드는 2027-01-02에 그만 올리기로 해 예약을 없앴다.
   workflow_dispatch:
     inputs:
       episode:
@@ -26,11 +20,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - name: 오전 9시까지 기다리기
-        if: github.event_name == 'schedule'
-        run: |
-          left=$(( $(TZ=Asia/Seoul date -d "09:00" +%s) - $(date +%s) ))
-          if [ "$left" -gt 0 ]; then echo "$left초 기다립니다."; sleep "$left"; fi
       - uses: actions/checkout@v7
         with:
           ref: main # 앞선 실행이 남긴 게시 기록까지 받는다
