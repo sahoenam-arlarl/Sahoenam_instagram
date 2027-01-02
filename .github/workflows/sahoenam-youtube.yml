@@ -1,0 +1,50 @@
+name: 사회남 유튜브 쇼츠 알림
+
+on:
+  schedule:
+    # 한국 시간 오전 9시부터 밤 11시까지 한 시간마다. 새로 공개된 쇼츠가 있을 때만 텔레그램으로 알린다.
+    - cron: "13 0-13 * * *"
+    - cron: "13 14 * * *" # 하루 마지막 실행. 이때도 채널을 못 읽으면 실패로 남긴다
+  push: # 읽기만 시험하고 알리지 않는다
+    paths: ["sahoenam/scripts/youtube.py", ".github/workflows/sahoenam-youtube.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sahoenam-youtube-${{ github.event_name }}
+
+jobs:
+  youtube:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: 쇼츠가 공개되는 오후 6시 직전이면 기다리기
+        if: github.event_name == 'schedule'
+        run: |
+          left=$(( $(TZ=Asia/Seoul date -d "18:06" +%s) - $(date +%s) ))
+          if [ "$left" -gt 0 ] && [ "$left" -le 3600 ]; then echo "$left초 기다립니다."; sleep "$left"; fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'main' || github.sha }}
+      - if: github.event_name == 'push'
+        run: python3 sahoenam/scripts/youtube.py check
+      - if: github.event_name == 'schedule'
+        run: python3 sahoenam/scripts/youtube.py notify
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STRICT: ${{ github.event.schedule == '13 14 * * *' }}
+      - name: 알린 쇼츠 기록
+        if: github.event_name == 'schedule'
+        run: |
+          git add sahoenam/youtube_seen.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "유튜브 알림 기록"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
